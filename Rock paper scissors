@@ -1,0 +1,204 @@
+import java.util.*;
+// Main class of the program
+public class Main {
+    // Program starts here
+    public static void main(String[] args) {
+        GameEngine gameEngine = new GameEngine();
+        gameEngine.run();
+    }
+}
+// Handles all game logic and user interaction
+class GameEngine {
+    private final Scanner scanner = new Scanner(System.in);
+    private final Random random = new Random();
+    private final List<RoundResult> history = new ArrayList<>();
+    private final Map<String, Integer> stats = new HashMap<>();
+
+    // Constructor initializes statistics
+    public GameEngine() {
+        stats.put("wins", 0);
+        stats.put("losses", 0);
+        stats.put("ties", 0);
+    }
+
+    // Main game loop
+    public void run() {
+        boolean running = true;
+
+        while (running) {
+            showMenu();
+
+            String choice = scanner.nextLine().trim();
+
+            switch (choice) {
+                case "1" -> playMatch();
+                case "2" -> showStats();
+                case "3" -> showHistory();
+                case "4" -> saveGame();
+                case "5" -> loadGame();
+                case "6" -> running = false;
+                default -> System.out.println("Invalid choice. Try again.");
+            }
+        }
+
+        System.out.println("Thanks for playing!");
+    }
+
+    // Displays menu options
+    private void showMenu() {
+        System.out.println("\n1. Play Match");
+        System.out.println("2. View Stats");
+        System.out.println("3. View History");
+        System.out.println("4. Save Game");
+        System.out.println("5. Load Game");
+        System.out.println("6. Quit");
+        System.out.print("Choose an option: ");
+    }
+
+    // Runs a Rock-Paper-Scissors match
+    private void playMatch() {
+        System.out.print("Enter best-of number (3, 5, or 7): ");
+
+        int targetWins;
+
+        try {
+            targetWins = Integer.parseInt(scanner.nextLine().trim());
+
+            if (targetWins != 3 && targetWins != 5 && targetWins != 7) {
+                System.out.println("Please enter 3, 5, or 7.");
+                return;
+            }
+
+        } catch (NumberFormatException e) {
+            System.out.println("Invalid number.");
+            return;
+        }
+
+        int playerWins = 0;
+        int computerWins = 0;
+        int winsNeeded = (targetWins / 2) + 1;
+
+        while (playerWins < winsNeeded && computerWins < winsNeeded) {
+            System.out.print("Enter rock, paper, or scissors: ");
+
+            String playerMove = scanner.nextLine().trim().toLowerCase();
+
+            if (!isValidMove(playerMove)) {
+                System.out.println("Invalid move.");
+                continue;
+            }
+
+            String computerMove = getRandomMove();
+            String result = determineWinner(playerMove, computerMove);
+
+            history.add(new RoundResult(playerMove, computerMove, result));
+
+            switch (result) {
+                case "win" -> {
+                    playerWins++;
+                    stats.put("wins", stats.get("wins") + 1);
+                }
+
+                case "loss" -> {
+                    computerWins++;
+                    stats.put("losses", stats.get("losses") + 1);
+                }
+
+                default -> stats.put("ties", stats.get("ties") + 1);
+            }
+
+            System.out.println("Computer chose " + computerMove + ".");
+            System.out.println("Result: " + result);
+            System.out.println("Score: Player " + playerWins
+                    + " - " + computerWins + " Computer");
+        }
+
+        if (playerWins > computerWins) {
+            System.out.println("You won the match!");
+        } else {
+            System.out.println("Computer won the match!");
+        }
+    }
+
+    // Checks if player entered a legal move
+    private boolean isValidMove(String move) {
+        return move.equals("rock")
+                || move.equals("paper")
+                || move.equals("scissors");
+    }
+
+    // Randomly selects computer move
+    private String getRandomMove() {
+        String[] moves = {"rock", "paper", "scissors"};
+        return moves[random.nextInt(moves.length)];
+    }
+
+    // Determines round winner
+    private String determineWinner(String playerMove, String computerMove) {
+        if (playerMove.equals(computerMove)) {
+            return "tie";
+        }
+
+        if ((playerMove.equals("rock") && computerMove.equals("scissors"))
+                || (playerMove.equals("paper") && computerMove.equals("rock"))
+                || (playerMove.equals("scissors") && computerMove.equals("paper"))) {
+            return "win";
+        }
+
+        return "loss";
+    } 
+
+    // Displays total game statistics
+    private void showStats() {
+        System.out.println("\nStats:");
+        System.out.println("Wins: " + stats.get("wins"));
+        System.out.println("Losses: " + stats.get("losses"));
+        System.out.println("Ties: " + stats.get("ties"));
+    }
+
+    // Shows all previous rounds
+    private void showHistory() {
+        if (history.isEmpty()) {
+            System.out.println("No rounds played yet.");
+            return;
+        }
+
+        System.out.println("\nMatch History:");
+
+        for (RoundResult result : history) {
+            System.out.println(result);
+        }
+    }
+
+    // Placeholder method for future save feature
+    private void saveGame() {
+        System.out.println("Save feature not implemented yet.");
+    }
+
+    // Placeholder method for future load feature
+    private void loadGame() {
+        System.out.println("Load feature not implemented yet.");
+    }
+}
+// Represents one round of gameplay
+class RoundResult {
+    private final String playerMove;
+    private final String computerMove;
+    private final String result;
+
+    // Constructor sets all values
+    public RoundResult(String playerMove, String computerMove, String result) {
+        this.playerMove = playerMove;
+        this.computerMove = computerMove;
+        this.result = result;
+    }
+
+    // Converts object into readable text
+    @Override
+    public String toString() {
+        return "Player: " + playerMove
+                + ", Computer: " + computerMove
+                + ", Result: " + result;
+    }
+}
+
