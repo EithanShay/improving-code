@@ -1,0 +1,429 @@
+
+import javafx.application.Application;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.Scene;
+import javafx.scene.control.*;
+import javafx.scene.layout.*;
+import javafx.stage.Stage;
+
+import java.util.*;
+
+// Main JavaFX application
+public class Main extends Application {
+
+    // Represents the three possible moves
+    private enum Move {
+        ROCK("✊", "Rock"),
+        PAPER("✋", "Paper"),
+        SCISSORS("✌️", "Scissors");
+
+        private final String emoji;
+        private final String name;
+
+        Move(String emoji, String name) {
+            this.emoji = emoji;
+            this.name = name;
+        }
+
+        // Returns the move that this move defeats
+        public Move beats() {
+            return switch (this) {
+                case ROCK -> SCISSORS;
+                case PAPER -> ROCK;
+                case SCISSORS -> PAPER;
+            };
+        }
+
+        @Override
+        public String toString() {
+            return emoji + " " + name;
+        }
+    }
+
+    // Generates random choices for the computer
+    private final Random random = new Random();
+
+    // Tracks how frequently the player chooses each move
+    private final Map<Move, Integer> playerChoices =
+            new EnumMap<>(Move.class);
+
+    // Overall statistics
+    private int totalWins = 0;
+    private int totalLosses = 0;
+    private int totalTies = 0;
+
+    // Current match scores
+    private int playerWins = 0;
+    private int computerWins = 0;
+    private int winsNeeded = 2;
+    private int roundsPlayed = 0;
+
+    private boolean matchFinished = false;
+
+    // JavaFX interface elements
+    private Label playerChoiceLabel;
+    private Label computerChoiceLabel;
+    private Label resultLabel;
+    private Label scoreLabel;
+    private Label statsLabel;
+    private Label statusLabel;
+
+    private ComboBox<Integer> matchLength;
+
+    private Button rockButton;
+    private Button paperButton;
+    private Button scissorsButton;
+
+    // Stores previous round information
+    private final ObservableList<String> history =
+            FXCollections.observableArrayList();
+
+    // Starts the graphical application
+    @Override
+    public void start(Stage stage) {
+
+        // Initialize the AI choice counters
+        for (Move move : Move.values()) {
+            playerChoices.put(move, 0);
+        }
+
+        // Game title
+        Label title = new Label("✊ Rock Paper Scissors ✌️");
+
+        title.setStyle(
+                "-fx-font-size: 28px;" +
+                "-fx-font-weight: bold;" +
+                "-fx-text-fill: #243b65;"
+        );
+
+        Label instructions = new Label(
+                "Choose your move and challenge the computer!"
+        );
+
+        instructions.setStyle("-fx-font-size: 15px;");
+
+        // Labels showing player and computer selections
+        playerChoiceLabel = new Label("Your choice: Waiting...");
+        computerChoiceLabel = new Label("Computer: Waiting...");
+
+        playerChoiceLabel.setStyle("-fx-font-size: 18px;");
+        computerChoiceLabel.setStyle("-fx-font-size: 18px;");
+
+        // Displays round results
+        resultLabel = new Label("Choose Rock, Paper, or Scissors!");
+
+        resultLabel.setStyle(
+                "-fx-font-size: 20px;" +
+                "-fx-font-weight: bold;"
+        );
+
+        // Displays current match score
+        scoreLabel = new Label("Player: 0 | Computer: 0");
+        scoreLabel.setStyle("-fx-font-size: 18px;");
+
+        statusLabel = new Label("Ready to play!");
+
+        // Create move buttons
+        rockButton = createMoveButton(Move.ROCK);
+        paperButton = createMoveButton(Move.PAPER);
+        scissorsButton = createMoveButton(Move.SCISSORS);
+
+        HBox moveButtons = new HBox(
+                15,
+                rockButton,
+                paperButton,
+                scissorsButton
+        );
+
+        moveButtons.setAlignment(Pos.CENTER);
+
+        // Match length selection
+        matchLength = new ComboBox<>();
+
+        matchLength.getItems().addAll(3, 5, 7);
+        matchLength.setValue(3);
+
+        // Starts a new match
+        Button newMatchButton = new Button("New Match");
+
+        newMatchButton.setOnAction(e -> startNewMatch());
+
+        HBox matchControls = new HBox(
+                10,
+                new Label("Match Length:"),
+                matchLength,
+                newMatchButton
+        );
+
+        matchControls.setAlignment(Pos.CENTER);
+
+        // Displays overall game statistics
+        statsLabel = new Label(
+                "Total Wins: 0 | Losses: 0 | Ties: 0"
+        );
+
+        // Displays previous rounds
+        ListView<String> historyView =
+                new ListView<>(history);
+
+        historyView.setPrefHeight(150);
+
+        VBox historySection = new VBox(
+                8,
+                new Label("Match History"),
+                historyView
+        );
+
+        // Organizes the main interface
+        VBox center = new VBox(
+                18,
+                title,
+                instructions,
+                matchControls,
+                moveButtons,
+                playerChoiceLabel,
+                computerChoiceLabel,
+                resultLabel,
+                scoreLabel,
+                statusLabel,
+                new Separator(),
+                statsLabel,
+                historySection
+        );
+
+        center.setAlignment(Pos.CENTER);
+        center.setPadding(new Insets(25));
+
+        // Main application layout
+        BorderPane root = new BorderPane();
+
+        root.setCenter(center);
+        root.setPadding(new Insets(15));
+
+        root.setStyle(
+                "-fx-background-color: #eef2ff;"
+        );
+
+        // Initialize the first match
+        startNewMatch();
+
+        Scene scene = new Scene(root, 650, 700);
+
+        stage.setTitle("Rock Paper Scissors");
+        stage.setScene(scene);
+        stage.setMinWidth(550);
+        stage.setMinHeight(650);
+        stage.show();
+    }
+
+    // Creates a button for each available move
+    private Button createMoveButton(Move move) {
+
+        Button button = new Button(
+                move.emoji + "\n" + move.name
+        );
+
+        button.setPrefSize(130, 100);
+
+        button.setStyle(
+                "-fx-font-size: 20px;" +
+                "-fx-font-weight: bold;" +
+                "-fx-background-radius: 12;" +
+                "-fx-cursor: hand;"
+        );
+
+        // Calls playRound when the player clicks the button
+        button.setOnAction(e -> playRound(move));
+
+        return button;
+    }
+
+    // Resets the current match without clearing overall statistics
+    private void startNewMatch() {
+
+        playerWins = 0;
+        computerWins = 0;
+        roundsPlayed = 0;
+        matchFinished = false;
+
+        // Calculate wins needed to win the selected match
+        int targetWins = matchLength.getValue();
+
+        winsNeeded = (targetWins / 2) + 1;
+
+        // Enable buttons for the new match
+        rockButton.setDisable(false);
+        paperButton.setDisable(false);
+        scissorsButton.setDisable(false);
+
+        scoreLabel.setText("Player: 0 | Computer: 0");
+
+        playerChoiceLabel.setText("Your choice: Waiting...");
+        computerChoiceLabel.setText("Computer: Waiting...");
+
+        resultLabel.setText("Choose your move!");
+
+        statusLabel.setText(
+                "First to " + winsNeeded + " wins!"
+        );
+    }
+
+    // Processes one round of gameplay
+    private void playRound(Move playerMove) {
+
+        if (matchFinished) {
+            return;
+        }
+
+        // Get the computer's move
+        Move computerMove = getComputerMove();
+
+        String result;
+
+        // Determine whether the round is a tie, win, or loss
+        if (playerMove == computerMove) {
+
+            result = "Tie!";
+            totalTies++;
+
+        } else if (playerMove.beats() == computerMove) {
+
+            result = "You win this round!";
+            playerWins++;
+            totalWins++;
+
+        } else {
+
+            result = "Computer wins this round!";
+            computerWins++;
+            totalLosses++;
+        }
+
+        roundsPlayed++;
+
+        // Update the displayed choices
+        playerChoiceLabel.setText(
+                "Your choice: " + playerMove
+        );
+
+        computerChoiceLabel.setText(
+                "Computer: " + computerMove
+        );
+
+        // Display the round result
+        resultLabel.setText(result);
+
+        // Update the current match score
+        scoreLabel.setText(
+                "Player: " + playerWins +
+                " | Computer: " + computerWins
+        );
+
+        // Remember the player's choice for the AI
+        playerChoices.put(
+                playerMove,
+                playerChoices.get(playerMove) + 1
+        );
+
+        // Save the round in the history list
+        history.add(
+                "Round " + roundsPlayed +
+                " | You: " + playerMove +
+                " | Computer: " + computerMove +
+                " | " + result
+        );
+
+        // Refresh overall statistics
+        statsLabel.setText(
+                "Total Wins: " + totalWins +
+                " | Losses: " + totalLosses +
+                " | Ties: " + totalTies
+        );
+
+        // Check whether the match has ended
+        checkMatchWinner();
+    }
+
+    // Selects a computer move using previous player choices
+    private Move getComputerMove() {
+
+        int totalChoices = playerChoices.values()
+                .stream()
+                .mapToInt(Integer::intValue)
+                .sum();
+
+        // Use random choices until enough player data is collected
+        if (totalChoices < 3) {
+            return randomMove();
+        }
+
+        // Find the most frequently selected player move
+        int highestCount = Collections.max(
+                playerChoices.values()
+        );
+
+        List<Move> mostUsedMoves = new ArrayList<>();
+
+        for (Move move : Move.values()) {
+
+            if (playerChoices.get(move) == highestCount) {
+                mostUsedMoves.add(move);
+            }
+        }
+
+        // Randomly choose if multiple moves have the same count
+        Move predictedMove = mostUsedMoves.get(
+                random.nextInt(mostUsedMoves.size())
+        );
+
+        // Counter the predicted player choice
+        return predictedMove.beats();
+    }
+
+    // Generates a random move
+    private Move randomMove() {
+
+        Move[] moves = Move.values();
+
+        return moves[random.nextInt(moves.length)];
+    }
+
+    // Checks whether either player has won the match
+    private void checkMatchWinner() {
+
+        if (playerWins >= winsNeeded) {
+
+            statusLabel.setText(
+                    "Congratulations! You won the match!"
+            );
+
+            matchFinished = true;
+
+        } else if (computerWins >= winsNeeded) {
+
+            statusLabel.setText(
+                    "The computer won the match!"
+            );
+
+            matchFinished = true;
+        }
+
+        // Prevent additional moves after the match finishes
+        if (matchFinished) {
+
+            rockButton.setDisable(true);
+            paperButton.setDisable(true);
+            scissorsButton.setDisable(true);
+
+            history.add("----- Match Finished -----");
+        }
+    }
+
+    // Launches the JavaFX application
+    public static void main(String[] args) {
+        launch(args);
+    }
+}
